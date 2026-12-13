@@ -1,0 +1,333 @@
+
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REAL CITY LIFE 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font-family:Arial;background:#111}
+canvas{display:block}
+#ui{position:absolute;top:10px;left:10px;color:white;z-index:5}
+.panel{background:#101a20dd;padding:10px;border-radius:12px;margin-bottom:7px}
+#controls{position:absolute;bottom:18px;width:100%;display:flex;
+justify-content:space-between;padding:15px;z-index:6;pointer-events:none}
+.group{display:flex;gap:9px;pointer-events:auto}
+button{border:0;border-radius:14px;padding:15px;
+background:#ffffffd9;font-weight:bold;font-size:16px}
+#message{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);
+color:white;background:#111d;padding:16px;border-radius:12px;
+display:none;text-align:center;z-index:10}
+</style>
+</head>
+<body>
+
+<div id="ui">
+ <div class="panel">
+  <b>🏙 REAL CITY LIFE 3D</b><br>
+  💰 الفلوس: $<span id="money">500</span><br>
+  🏢 الشركات: <span id="companies">0</span><br>
+  🚗 السيارة: <span id="carStatus">مش راكب</span>
+ </div>
+ <div class="panel" id="mission">🎯 المهمة: اجمع 5 طرود</div>
+</div>
+
+<div id="message"></div>
+
+<div id="controls">
+ <div class="group">
+  <button id="left">◀</button>
+  <button id="right">▶</button>
+  <button id="forward">▲</button>
+  <button id="back">▼</button>
+ </div>
+ <div class="group">
+  <button id="jump">⬆</button>
+  <button id="action">تفاعل</button>
+ </div>
+</div>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+ }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8ac9f0);
+scene.fog=new THREE.Fog(0x8ac9f0,70,230);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x52604a,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(50,90,40);
+sun.castShadow=true;
+scene.add(sun);
+
+function material(color){return new THREE.MeshStandardMaterial({color});}
+function cube(x,y,z,w,h,d,color){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));
+ m.position.set(x,y,z);
+ m.castShadow=true;m.receiveShadow=true;
+ scene.add(m);return m;
+}
+
+// الأرض والطرق
+cube(0,-.5,0,250,1,250,0x65a45c);
+
+for(let i=-100;i<=100;i+=40){
+ cube(i,0,0,12,.15,240,0x33363a);
+ cube(0,0,i,240,.15,12,0x33363a);
+ for(let j=-100;j<=100;j+=12){
+  cube(i,0.09,j,0.3,.04,4,0xffffff);
+  cube(j,0.09,i,4,.04,0.3,0xffffff);
+ }
+}
+
+// المباني
+const buildings=[];
+for(let x=-90;x<=90;x+=30){
+ for(let z=-90;z<=90;z+=30){
+  if(Math.abs(x)<20&&Math.abs(z)<20)continue;
+  const h=12+Math.random()*35;
+  const b=cube(x,h/2,z,14,h,14,
+   [0x9ca8b2,0xc7b8a5,0x777e89,0xb9c8d4][Math.floor(Math.random()*4)]);
+  buildings.push(b);
+  for(let y=3;y<h-2;y+=4){
+   for(let dx of [-4,0,4]){
+    cube(x+dx,y,z+7.06,2,2,.12,0x7bd7ed);
+   }
+  }
+ }
+}
+
+// شجر
+function tree(x,z){
+ const trunk=cube(x,1,z,1,2,1,0x754323);
+ const leaves=new THREE.Mesh(
+  new THREE.SphereGeometry(2.5,8,8),material(0x24823c));
+ leaves.position.set(x,4,z);scene.add(leaves);
+}
+for(let i=0;i<35;i++){
+ tree(Math.random()*190-95,Math.random()*190-95);
+}
+
+// شخصية اللاعب
+const player=new THREE.Group();
+const body=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.5,.7),material(0x1768dd));
+body.position.y=2;
+player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.48,16,16),material(0xf0bd91));
+head.position.y=3.05;player.add(head);
+const leg1=cube(0,0,0,.4,1,.4,0x222c48);
+const leg2=cube(0,0,0,.4,1,.4,0x222c48);
+leg1.position.set(-.3,.65,0);
+leg2.position.set(.3,.65,0);
+player.add(leg1,leg2);
+player.position.set(0,0,0);
+scene.add(player);
+
+// أشخاص المدينة
+const people=[];
+for(let i=0;i<25;i++){
+ const p=new THREE.Group();
+ const shirt=new THREE.Mesh(new THREE.BoxGeometry(.8,1.3,.6),
+ material([0xff4444,0xeeeeee,0xe8c22c,0x5544aa][i%4]));
+ shirt.position.y=1.4;p.add(shirt);
+ const h=new THREE.Mesh(new THREE.SphereGeometry(.35,12,12),material(0xd5a17d));
+ h.position.y=2.25;p.add(h);
+ p.position.set(Math.random()*160-80,0,Math.random()*160-80);
+ p.userData={angle:Math.random()*6.28};
+ scene.add(p);people.push(p);
+}
+
+// حيوانات
+function animal(x,z,color){
+ const a=new THREE.Group();
+ const b=new THREE.Mesh(new THREE.BoxGeometry(1.2,.7,.5),material(color));
+ b.position.y=.55;a.add(b);
+ const h=new THREE.Mesh(new THREE.SphereGeometry(.3,10,10),material(color));
+ h.position.set(.6,.8,0);a.add(h);
+ a.position.set(x,0,z);scene.add(a);
+ return a;
+}
+const animals=[];
+for(let i=0;i<12;i++){
+ animals.push(animal(Math.random()*150-75,
+ Math.random()*150-75,i%2?0xeeeeee:0x775533));
+}
+
+// العربيات
+const cars=[];
+function makeCar(x,z,color){
+ const car=new THREE.Group();
+ const base=new THREE.Mesh(new THREE.BoxGeometry(2.5,.8,4),
+ material(color));base.position.y=.8;car.add(base);
+ const top=new THREE.Mesh(new THREE.BoxGeometry(1.8,.9,2),
+ material(0x8bc8e8));top.position.set(0,1.55,-.2);car.add(top);
+ for(let dx of [-1.25,1.25]){
+  for(let dz of [-1.3,1.3]){
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,.3,12),
+   material(0x171717));
+   w.rotation.z=Math.PI/2;w.position.set(dx,.45,dz);car.add(w);
+  }
+ }
+ car.position.set(x,0,z);scene.add(car);
+ cars.push(car);return car;
+}
+makeCar(8,0,0xdd2222);
+makeCar(-10,12,0x2266ff);
+makeCar(25,-15,0xffffff);
+makeCar(-25,-25,0x222222);
+let activeCar=null;
+
+// مهمات
+const packages=[];
+for(let i=0;i<5;i++){
+ const p=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),material(0xffc400));
+ p.position.set(Math.random()*70-35,.6,Math.random()*70-35);
+ scene.add(p);packages.push(p);
+}
+let collected=0,money=500,companies=0;
+let missionDone=false;
+const moneyUI=document.getElementById('money');
+const missionUI=document.getElementById('mission');
+const companyUI=document.getElementById('companies');
+const statusUI=document.getElementById('carStatus');
+const message=document.getElementById('message');
+
+function say(t){
+ message.textContent=t;message.style.display='block';
+ setTimeout(()=>message.style.display='none',2200);
+}
+
+// مبنى الشركة القابل للشراء
+const shop=cube(35,6,35,12,12,12,0x1677aa);
+shop.userData={shop:true};
+
+// أزرار التحكم
+const keys={};
+['left','right','forward','back'].forEach(id=>{
+ const btn=document.getElementById(id);
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();keys[id]=true});
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>
+ btn.addEventListener(ev,()=>keys[id]=false));
+});
+
+document.getElementById('jump').onclick=()=>{
+ if(!activeCar)player.position.y=2;
+};
+document.getElementById('action').onclick=interact;
+
+let speed=0;
+function interact(){
+ const pos=activeCar||player;
+ if(activeCar){
+  activeCar=null;speed=0;
+  statusUI.textContent='مش راكب';
+  say('نزلت من العربية');
+  return;
+ }
+ let nearest=null,dist=5;
+ cars.forEach(c=>{
+  const d=c.position.distanceTo(player.position);
+  if(d<dist){nearest=c;dist=d;}
+ });
+ if(nearest){
+  activeCar=nearest;statusUI.textContent='راكب 🚗';
+  say('ركبت العربية! استخدم الأسهم للقيادة');
+  return;
+ }
+ const d=player.position.distanceTo(shop.position);
+ if(d<12){
+  if(companies===0&&money>=400){
+   money-=400;companies++;
+   companyUI.textContent=companies;
+   moneyUI.textContent=money;
+   say('مبروك! اشتريت أول شركة 🏢');
+  }else if(companies>0){
+   money+=100;
+   moneyUI.textContent=money;
+   say('أرباح الشركة +100 دولار');
+  }else say('تحتاج 400 دولار لشراء الشركة');
+  return;
+ }
+ say('اقترب من سيارة أو الشركة للتفاعل');
+}
+
+// الحركة والكاميرا
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ if(activeCar){
+  if(keys.forward)speed=Math.min(speed+dt*12,18);
+  if(keys.back)speed=Math.max(speed-dt*15,-8);
+  speed*=.985;
+  if(keys.left)activeCar.rotation.y+=dt*1.7;
+  if(keys.right)activeCar.rotation.y-=dt*1.7;
+  activeCar.translateZ(-speed*dt);
+  player.position.copy(activeCar.position);
+ }else{
+  const move=new THREE.Vector3();
+  if(keys.forward)move.z-=1;
+  if(keys.back)move.z+=1;
+  if(keys.left)move.x-=1;
+  if(keys.right)move.x+=1;
+  if(move.length()>0){
+   move.normalize();
+   player.position.add(move.multiplyScalar(12*dt));
+   player.rotation.y=Math.atan2(move.x,move.z)+Math.PI;
+  }
+ }
+ // جمع الطرود
+ if(!missionDone){
+  packages.forEach(p=>{
+   if(p.visible&&player.position.distanceTo(p.position)<2.5){
+    p.visible=false;collected++;
+    missionUI.textContent='🎯 جمعت '+collected+'/5 طرود';
+    if(collected===5){
+     missionDone=true;money+=300;
+     moneyUI.textContent=money;
+     missionUI.textContent='🏆 المهمة اكتملت! +300 دولار';
+     say('مبروك! كسبت 300 دولار');
+    }
+   }
+  });
+ }
+ people.forEach(p=>{
+  p.position.x+=Math.sin(clock.elapsedTime+p.userData.angle)*dt*1.5;
+  p.position.z+=Math.cos(clock.elapsedTime+p.userData.angle)*dt*1.5;
+ });
+ animals.forEach(a=>{
+  a.rotation.y+=dt*.3;
+ });
+ const target=activeCar||player;
+ const offset=new THREE.Vector3(0,9,13).applyAxisAngle(
+  new THREE.Vector3(0,1,0),target.rotation.y);
+ camera.position.lerp(target.position.clone().add(offset),.08);
+ camera.lookAt(target.position.x,target.position.y+1.5,target.position.z);
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
